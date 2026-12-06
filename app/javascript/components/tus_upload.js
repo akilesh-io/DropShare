@@ -63,8 +63,12 @@ export class TusUpload {
 
   // Uploads the file, resuming an earlier attempt at it when there is one, and resolves
   // with the signed ID of the blob it became.
+  //
+  // Calling it again after it failed carries on from the bytes the server already holds,
+  // with a fresh set of retries.
   async start() {
     this.aborted = false
+    this.attempt = 0
 
     await this.resolveUpload()
 
@@ -102,6 +106,8 @@ export class TusUpload {
   // Private
 
   async resolveUpload() {
+    if (this.uploadUrl) return this.resync()
+
     const resumed = await this.resumeRemembered()
 
     if (!resumed) await this.createUpload()

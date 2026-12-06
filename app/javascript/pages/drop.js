@@ -207,7 +207,7 @@ async function uploadFilesInBatches(files, koppuraiId, token, limit = MAX_CONCUR
 
 // UPLOAD PROGRESS CARD
 const RING = 2 * Math.PI * 48
-const RING_LABELS = { processing: 'Saving', error: 'Failed' }
+const RING_LABELS = { processing: 'Saving', retrying: 'Retrying', error: 'Failed' }
 
 function humanFileSize(bytes) {
   if (!Number.isFinite(bytes)) return ""
@@ -263,6 +263,11 @@ function setCardState(card, state, percent = 100) {
 }
 
 // UPLOAD FUNCTION
+// TusUpload already retries each chunk for about half a minute. When that isn't enough
+// (a longer outage, a server restart) the whole upload is retried on this schedule. Each
+// retry resumes from the bytes the server holds, so nothing already sent goes again.
+const AUTO_RETRY_DELAYS = [5000, 15000, 30000, 60000, 120000]
+
 async function uploadFile(file, koppuraiId, token) {
   const card = createUploadCard(file, koppuraiId)
 
@@ -271,32 +276,69 @@ async function uploadFile(file, koppuraiId, token) {
     onProgress: ({ loaded, total }) => setCardState(card, 'uploading', (loaded / total) * 100)
   })
 
-  try {
-    const { signedId } = await upload.start()
+  let signedId = null
 
-    setCardState(card, 'processing')
-    swapCardForFile(card, await attachToFolder(signedId, koppuraiId, token), koppuraiId)
+  for (let attempt = 0; ; attempt++) {
+    try {
+      signedId ||= (await upload.start()).signedId
 
-    return { ok: true }
-  } catch (error) {
-    console.error('Upload failed for', file.name, error)
-    setCardState(card, 'error')
-    if (card) card.title = `${file.name} — ${error.message}`
-    throw error
+      setCardState(card, 'processing')
+      swapCardForFile(card, await attachToFolder(signedId, koppuraiId, token), koppuraiId)
+
+      return { ok: true }
+    } catch (error) {
+      const delay = AUTO_RETRY_DELAYS[attempt]
+
+      if (delay === undefined || !error.retriable) {
+        console.error('Upload failed for', file.name, error)
+        setCardState(card, 'error')
+        if (card) card.title = `${file.name} — ${error.message}`
+        throw error
+      }
+
+      console.warn(`Upload of ${file.name} failed, retrying (${attempt + 1}/${AUTO_RETRY_DELAYS.length})`, error)
+      setCardState(card, 'retrying')
+      if (card) card.title = `${file.name} — ${error.message}. Retrying…`
+      await waitToRetry(delay)
+    }
   }
+}
+
+// Waits out the delay, or until the browser is back online if it is offline now. Coming
+// back online also cuts the wait short.
+function waitToRetry(delay) {
+  return new Promise(resolve => {
+    const done = () => {
+      clearTimeout(timer)
+      window.removeEventListener('online', done)
+      resolve()
+    }
+
+    const timer = navigator.onLine === false ? null : setTimeout(done, delay)
+    window.addEventListener('online', done)
+  })
 }
 
 // Hands the finished blob to the folder, which renders the file back to us.
 async function attachToFolder(signedId, koppuraiId, token) {
-  const res = await fetch("/drop", {
-    method: "POST",
-    headers: { "X-CSRF-Token": token, "Content-Type": "application/json" },
-    body: JSON.stringify({ blob_signed_id: signedId, koppurai_id: koppuraiId })
-  })
+  let res
+  try {
+    res = await fetch("/drop", {
+      method: "POST",
+      headers: { "X-CSRF-Token": token, "Content-Type": "application/json" },
+      body: JSON.stringify({ blob_signed_id: signedId, koppurai_id: koppuraiId })
+    })
+  } catch {
+    const error = new Error('Lost the connection while saving the file')
+    error.retriable = true
+    throw error
+  }
 
   if (!res.ok) {
     const data = await res.json().catch(() => ({}))
-    throw new Error(data.error || `Upload failed (${res.status})`)
+    const error = new Error(data.error || `Upload failed (${res.status})`)
+    error.retriable = res.status >= 500 || res.status === 408 || res.status === 429
+    throw error
   }
 
   return res.text()
@@ -335,3 +377,12 @@ document.querySelectorAll(".share-url").forEach((input) => {
   input.scrollLeft = input.scrollWidth
 })
 
+
+
+// TODO: call this function when ever components/folder gets init
+// Scroll link to right
+function scrollInput(){
+  document.querySelectorAll(".share-url").forEach((input) => {
+    input.scrollLeft = input.scrollWidth
+  })
+}
