@@ -1,4 +1,5 @@
-<div class="file" title="<%= koppu.koppu.filename %>" data-file-id="<%= koppu.id %>">
+<div class="file" title="<%= koppu.koppu.filename %>" data-file-id="<%= koppu.id %>"
+     data-filename="<%= koppu.koppu.filename %>" data-byte-size="<%= koppu.byte_size %>">
   <div class="file-preview">
      <% if local_assigns[:is_owner] %>
       <%= button_to destroy_koppu_drop_path(koppu), method: :delete, class: "icon-btn",

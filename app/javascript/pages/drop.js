@@ -186,7 +186,7 @@ async function createFolder(files){
 const MAX_CONCURRENT_UPLOADS = 6
 
 async function uploadFilesInBatches(files, koppuraiId, token, limit = MAX_CONCURRENT_UPLOADS) {
-  const queue = Array.from(files)
+  const queue = confirmDuplicates(Array.from(files), koppuraiId)
   const failures = []
 
   async function worker() {
@@ -203,6 +203,37 @@ async function uploadFilesInBatches(files, koppuraiId, token, limit = MAX_CONCUR
   await Promise.all(Array.from({ length: Math.min(limit, queue.length) }, worker))
 
   if (failures.length) throw failures[0]
+}
+
+// DUPLICATE WARNING
+// A file counts as a duplicate when one with the same name and size is already in the
+// folder, is uploading to it now, or comes earlier in the same selection. Asks whether to
+// upload duplicates anyway; declining drops them and uploads the rest.
+function confirmDuplicates(files, koppuraiId) {
+  const fileKey = (name, size) => `${name}\u0000${size}`
+  const target = document.getElementById(`folder-${koppuraiId}-files`)
+
+  const present = new Set(
+    Array.from(target?.querySelectorAll('.file') || [])
+      .filter(el => el.dataset.filename && el.dataset.uploadState !== 'error')
+      .map(el => fileKey(el.dataset.filename, el.dataset.byteSize))
+  )
+
+  const duplicates = new Set()
+  for (const file of files) {
+    const key = fileKey(file.name, file.size)
+    if (present.has(key)) duplicates.add(file)
+    present.add(key)
+  }
+
+  if (!duplicates.size) return files
+
+  const names = [...new Set([...duplicates].map(file => file.name))]
+  const list = names.slice(0, 10).map(name => `• ${name}`).join('\n')
+  const more = names.length > 10 ? `\n…and ${names.length - 10} more` : ''
+  const message = `${names.length === 1 ? 'This file is' : 'These files are'} already in this folder:\n\n${list}${more}\n\nUpload again anyway?`
+
+  return confirm(message) ? files : files.filter(file => !duplicates.has(file))
 }
 
 // UPLOAD PROGRESS CARD
@@ -226,6 +257,8 @@ function createUploadCard(file, koppuraiId) {
   const card = document.createElement('div')
   card.className = 'file file-uploading'
   card.title = file.name
+  card.dataset.filename = file.name
+  card.dataset.byteSize = file.size
   card.innerHTML = `
     <div class="file-preview">
       <div class="upload-progress">
