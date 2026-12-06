@@ -127,16 +127,22 @@
 
 .file {
   min-height: 150px;
-  width: 10rem;
+  width: 13rem;
   border-radius: 8px;
   overflow: hidden;
   border: 1.5px solid var(--gray-9);
 }
 
+@media (max-width: 640px) {
+  .file {
+    width: calc(50% - 12px);
+  }
+}
+
 .file-preview {
   position: relative;
   width: 100%;
-  aspect-ratio: 1 / 1;
+  aspect-ratio: 4 / 3;
   overflow: hidden;
   background: var(--dark);
 }
