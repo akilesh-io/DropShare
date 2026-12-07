@@ -200,6 +200,8 @@ async function uploadFilesInBatches(files, koppuraiId, token, { checkDuplicates 
     }
   }
 
+  const total = queue.length
+
   async function worker() {
     let file
     while ((file = queue.shift())) {
@@ -213,7 +215,22 @@ async function uploadFilesInBatches(files, koppuraiId, token, { checkDuplicates 
 
   await Promise.all(Array.from({ length: Math.min(limit, queue.length) }, worker))
 
+  const uploaded = total - failures.length
+  if (uploaded) toastUploaded(uploaded, koppuraiId)
   if (failures.length) throw failures[0]
+}
+
+// One toast per batch, with the folder's share link.
+function toastUploaded(count, koppuraiId) {
+  const link = document.querySelector(`.folder[data-folder-id="${koppuraiId}"] .copy-btn`)?.dataset.link
+  const title = count === 1 ? 'File uploaded' : `${count} files uploaded`
+  if (!link) return toast(title, { type: 'success' })
+
+  const action = navigator.share
+    ? { label: 'Share', onClick: () => navigator.share({ url: link }).catch(() => {}) }
+    : { label: 'Copy link', onClick: () => navigator.clipboard.writeText(link).then(() => toast('Link copied', { type: 'success' })) }
+
+  toast(title, { type: 'success', duration: 8000, actions: [action] })
 }
 
 // DUPLICATE WARNING
