@@ -41,6 +41,8 @@ class ShareController < ApplicationController
     Tempfile.create(["koppurai-#{@koppurai.id}-", ".zip"], binmode: true) do |zip|
       Zip::OutputStream.write_buffer(zip) { |zos| write_koppus(zos, koppus) }.rewind
 
+      # Live streaming drops Content-Length; the download progress toast reads this instead.
+      response.headers["X-Archive-Size"] = zip.size.to_s
       send_stream(filename: zip_filename, type: :zip) do |stream|
         stream.write(zip.read(64.kilobytes)) until zip.eof?
       end
