@@ -23,6 +23,10 @@
   <body data-controller="<%= controller_name %>" data-action="<%= action_name %>">
     <%= yield %>
 
+    <% flash.each do |type, message| %>
+      <div data-toast="<%= type %>" hidden><%= message %></div>
+    <% end %>
+
     <div class="footer-love">
       Crafted With 💙 by <%= link_to "Akilesh", "https://akilesh.in", target: "_blank", rel: "noopener" %>
     </div>

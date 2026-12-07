@@ -1,4 +1,5 @@
 import { TusUpload } from "components/tus_upload"
+import { toast } from "components/toast"
 
 const dz = document.querySelector("[data-dropzone]")
 const mainInput = document.getElementById("koppu")
@@ -148,11 +149,13 @@ async function createFolder(files){
   })
   if (!res.ok) {
     console.error('Failed to create folder', res.status)
+    toast("Couldn't create a folder. Check your connection.", { type: 'error' })
     return
   }
   const html = await res.text()
   if (!html || !html.trim()) {
     console.error('Empty folder HTML from server')
+    toast("Couldn't create a folder. Check your connection.", { type: 'error' })
     return
   }
 
@@ -185,9 +188,17 @@ async function createFolder(files){
 
 const MAX_CONCURRENT_UPLOADS = 6
 
-async function uploadFilesInBatches(files, koppuraiId, token, limit = MAX_CONCURRENT_UPLOADS) {
-  const queue = confirmDuplicates(Array.from(files), koppuraiId)
+async function uploadFilesInBatches(files, koppuraiId, token, { checkDuplicates = true, limit = MAX_CONCURRENT_UPLOADS } = {}) {
+  let queue = Array.from(files)
   const failures = []
+
+  if (checkDuplicates) {
+    const duplicates = findDuplicates(queue, koppuraiId)
+    if (duplicates.size) {
+      queue = queue.filter(file => !duplicates.has(file))
+      warnDuplicates([...duplicates], koppuraiId, token)
+    }
+  }
 
   async function worker() {
     let file
@@ -207,9 +218,9 @@ async function uploadFilesInBatches(files, koppuraiId, token, limit = MAX_CONCUR
 
 // DUPLICATE WARNING
 // A file counts as a duplicate when one with the same name and size is already in the
-// folder, is uploading to it now, or comes earlier in the same selection. Asks whether to
-// upload duplicates anyway; declining drops them and uploads the rest.
-function confirmDuplicates(files, koppuraiId) {
+// folder, is uploading to it now, or comes earlier in the same selection. Duplicates are
+// held back while the rest upload, and a toast offers to upload them anyway.
+function findDuplicates(files, koppuraiId) {
   const fileKey = (name, size) => `${name}\u0000${size}`
   const target = document.getElementById(`folder-${koppuraiId}-files`)
 
@@ -226,14 +237,23 @@ function confirmDuplicates(files, koppuraiId) {
     present.add(key)
   }
 
-  if (!duplicates.size) return files
+  return duplicates
+}
 
-  const names = [...new Set([...duplicates].map(file => file.name))]
-  const list = names.slice(0, 10).map(name => `• ${name}`).join('\n')
-  const more = names.length > 10 ? `\n…and ${names.length - 10} more` : ''
-  const message = `${names.length === 1 ? 'This file is' : 'These files are'} already in this folder:\n\n${list}${more}\n\nUpload again anyway?`
+function warnDuplicates(duplicates, koppuraiId, token) {
+  const title = duplicates.length === 1
+    ? `Skipped ${duplicates[0].name}: already in this folder`
+    : `Skipped ${duplicates.length} files already in this folder`
 
-  return confirm(message) ? files : files.filter(file => !duplicates.has(file))
+  toast(title, {
+    type: 'warning',
+    duration: 10000,
+    actions: [{
+      label: 'Upload anyway',
+      onClick: () => uploadFilesInBatches(duplicates, koppuraiId, token, { checkDuplicates: false })
+        .catch(err => console.error('One or more uploads failed', err))
+    }]
+  })
 }
 
 // UPLOAD PROGRESS CARD
@@ -326,6 +346,10 @@ async function uploadFile(file, koppuraiId, token) {
         console.error('Upload failed for', file.name, error)
         setCardState(card, 'error')
         if (card) card.title = `${file.name} — ${error.message}`
+        toastUploadFailed(file, error, () => {
+          card?.remove()
+          uploadFile(file, koppuraiId, token).catch(() => {})
+        })
         throw error
       }
 
@@ -334,6 +358,15 @@ async function uploadFile(file, koppuraiId, token) {
       if (card) card.title = `${file.name} — ${error.message}. Retrying…`
       await waitToRetry(delay)
     }
+  }
+}
+
+// Network and server failures get a Retry button; any other failure says why instead.
+function toastUploadFailed(file, error, retry) {
+  if (error.retriable) {
+    toast(`Couldn't upload ${file.name}`, { type: 'error', duration: 0, actions: [{ label: 'Retry', onClick: retry }] })
+  } else {
+    toast(`Couldn't upload ${file.name}: ${error.message}`, { type: 'error', duration: 0 })
   }
 }
 
