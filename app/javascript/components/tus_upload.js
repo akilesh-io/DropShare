@@ -1,6 +1,6 @@
 // Client for the tus resumable upload protocol: https://tus.io
 //
-// Sends a file to /tus one chunk at a time, and picks up where it left off whenever a chunk
+// Sends a file to Active Storage's tus endpoint (the libtus gem) one chunk at a time, and picks up where it left off whenever a chunk
 // fails: after a network error it asks the server how many bytes it holds and continues
 // from there. The upload's URL is remembered in local storage, so choosing the same file
 // again after a reload resumes rather than starts over.
@@ -15,7 +15,7 @@
 // signedId is the Active Storage blob the finished upload became, ready to be posted to
 // the server the same way a direct upload's signed ID was.
 
-const ENDPOINT = "/tus"
+const ENDPOINT = "/rails/active_storage/tus"
 const PROTOCOL_VERSION = "1.0.0"
 const OFFSET_CONTENT_TYPE = "application/offset+octet-stream"
 const SIGNED_ID_HEADER = "Active-Storage-Signed-Id"

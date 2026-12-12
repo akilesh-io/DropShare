@@ -1,0 +1,7 @@
+/tmp/
+/build/
+/lib/libtus/*.so
+/lib/libtus/*.bundle
+/ext/libtus/libtus_wrap.cxx
+/Gemfile.lock
+*.gem

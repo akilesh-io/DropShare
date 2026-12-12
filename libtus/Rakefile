@@ -1,0 +1,43 @@
+require "fileutils"
+require "rbconfig"
+require "rake/testtask"
+
+ROOT = __dir__
+BUILD = File.join(ROOT, "tmp", RbConfig::CONFIG["arch"], RUBY_VERSION)
+LIBRARY = "libtus.#{RbConfig::CONFIG["DLEXT"]}"
+SWIG = ENV.fetch("SWIG", "swig")
+
+desc "Build the Ruby extension into lib/libtus/ (SWIG + C++)"
+task :compile do
+  FileUtils.mkdir_p BUILD
+  Dir.chdir(BUILD) do
+    sh RbConfig.ruby, File.join(ROOT, "ext/libtus/extconf.rb")
+    sh "make", "-j", "V=0"
+  end
+  FileUtils.cp File.join(BUILD, LIBRARY), File.join(ROOT, "lib/libtus", LIBRARY)
+end
+
+desc "Generate the SWIG wrapper into ext/libtus/, so the packaged gem builds without SWIG"
+task :swig do
+  sh SWIG, "-c++", "-ruby", "-I#{ROOT}/cpp/include", "-o", "#{ROOT}/ext/libtus/libtus_wrap.cxx", "#{ROOT}/swig/libtus.i"
+end
+
+namespace :test do
+  desc "Build libtus with CMake and run its C++ tests"
+  task :cpp do
+    sh "cmake", "-S", "#{ROOT}/cpp", "-B", "#{ROOT}/build"
+    sh "cmake", "--build", "#{ROOT}/build", "-j"
+    sh "ctest", "--test-dir", "#{ROOT}/build", "--output-on-failure"
+  end
+
+  Rake::TestTask.new(:ruby) do |t|
+    t.libs << "lib"
+    t.test_files = FileList["test/**/*_test.rb"]
+  end
+  task ruby: :compile
+end
+
+desc "C++ tests, then the Ruby binding's"
+task test: %w[ test:cpp test:ruby ]
+
+task default: :test

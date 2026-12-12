@@ -15,6 +15,10 @@ FileUtils.chdir APP_ROOT do
   puts "== Installing dependencies =="
   system("bundle check") || system!("bundle install")
 
+  # Bundler doesn't compile the C++ of a path gem (libtus/), so build it here.
+  puts "\n== Building libtus, the C++ tus server (needs a C++17 compiler and SWIG) =="
+  system! "bin/rake -f libtus/Rakefile compile"
+
   # puts "\n== Copying sample files =="
   # unless File.exist?("config/database.yml")
   #   FileUtils.cp "config/database.yml.sample", "config/database.yml"

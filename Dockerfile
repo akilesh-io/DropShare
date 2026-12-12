@@ -32,17 +32,22 @@ FROM base AS build
 
 # Install packages needed to build gems
 RUN apt-get update -qq && \
-    apt-get install --no-install-recommends -y build-essential git libyaml-dev pkg-config && \
+    apt-get install --no-install-recommends -y build-essential git libyaml-dev pkg-config swig && \
     rm -rf /var/lib/apt/lists /var/cache/apt/archives
 
 # Install application gems
 # COPY vendor/* ./vendor/
 COPY Gemfile Gemfile.lock ./
+# libtus is a path gem: bundle install needs its gemspec and sources
+COPY libtus ./libtus
 
 RUN bundle install && \
     rm -rf ~/.bundle/ "${BUNDLE_PATH}"/ruby/*/cache "${BUNDLE_PATH}"/ruby/*/bundler/gems/*/.git && \
     # -j 1 disable parallel compilation to avoid a QEMU bug: https://github.com/rails/bootsnap/issues/495
     bundle exec bootsnap precompile -j 1 --gemfile
+
+# Build libtus's C++ extension (Bundler doesn't compile path gems)
+RUN bundle exec rake -f libtus/Rakefile compile && rm -rf libtus/tmp
 
 # Copy application code
 COPY . .

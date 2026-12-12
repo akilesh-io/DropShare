@@ -47,6 +47,11 @@ gem 'rubyzip', require: 'zip'
 # Render share links as QR codes [https://github.com/whomwah/rqrcode]
 gem "rqrcode"
 
+# Resumable tus uploads, served at /rails/active_storage/tus: libtus, a C++ tus server
+# with a Ruby binding (https://tus.io). It lives in libtus/; Bundler doesn't compile a path
+# gem, so bin/setup and the Dockerfile run its `rake compile`.
+gem "libtus", path: "libtus", require: "libtus/active_storage"
+
 group :development, :test do
   # See https://guides.rubyonrails.org/debugging_rails_applications.html#debugging-with-the-debug-gem
   gem "debug", platforms: %i[ mri windows ], require: "debug/prelude"

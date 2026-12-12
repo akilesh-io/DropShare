@@ -24,6 +24,12 @@
 /tmp/pids/*
 !/tmp/pids/.keep
 
+# Ignore libtus build output (the image compiles its own).
+/libtus/tmp
+/libtus/build
+/libtus/lib/libtus/*.so
+/libtus/ext/libtus/libtus_wrap.cxx
+
 # Ignore storage (uploaded files in development and any SQLite databases).
 /storage/*
 !/storage/.keep
