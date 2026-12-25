@@ -95,6 +95,6 @@ Rails.application.configure do
   # config.host_authorization = { exclude: ->(request) { request.path == "/up" } }
 
   # Tell Rails to use Nginx's X-Accel-Redirect header for file serving.
-  # Ensure Nginx is configured to handle this header and the internal location.
-  # config.action_dispatch.x_sendfile_header = "X-Accel-Redirect"
+  # deploy/nginx.conf handles this header and the internal location.
+  config.action_dispatch.x_sendfile_header = "X-Accel-Redirect"
 end

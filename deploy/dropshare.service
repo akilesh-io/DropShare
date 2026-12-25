@@ -1,0 +1,18 @@
+[Unit]
+Description=DropShare (Puma and Solid Queue)
+After=network.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/srv/dropshare
+RuntimeDirectory=dropshare
+Environment=RAILS_ENV=production
+Environment=SOLID_QUEUE_IN_PUMA=true
+Environment=LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libjemalloc.so.2
+Environment=PATH=/home/ubuntu/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin
+ExecStart=/srv/dropshare/bin/rails server -b 127.0.0.1 -p 2112 -P /run/dropshare/server.pid
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

@@ -45,8 +45,8 @@
 # Ignore CI service files.
 /.github
 
-# Ignore Kamal files.
-/config/deploy*.yml
+# Ignore deployment files.
+/deploy
 /.kamal
 
 # Ignore development files
