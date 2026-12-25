@@ -78,6 +78,10 @@ document.addEventListener("paste", (event) => {
   if (event.target.closest?.("input, textarea, [contenteditable]")) return
 
   const files = clipboardFiles(event.clipboardData)
+  if (!files.length) {
+    const textFile = clipboardTextFile(event.clipboardData)
+    if (textFile) files.push(textFile)
+  }
   if (!files.length) return
 
   event.preventDefault()
@@ -97,6 +101,13 @@ function clipboardFiles(clipboardData) {
 
   const unique = new Map(files.map(file => [`${file.name}:${file.size}:${file.lastModified}`, file]))
   return [...unique.values()]
+}
+
+function clipboardTextFile(clipboardData) {
+  const text = clipboardData?.getData("text/plain")
+  if (!text?.trim()) return null
+
+  return new File([text], "pasted-text.txt", { type: "text/plain" })
 }
 
 // Click handler for per-folder add buttons
