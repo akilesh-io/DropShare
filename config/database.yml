@@ -6,7 +6,7 @@
 #
 default: &default
   adapter: sqlite3
-  max_connections: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 } %>
+  max_connections: <%= ENV.fetch("RAILS_MAX_THREADS") { 10 } %>
   timeout: 5000
 
 development:
@@ -26,7 +26,7 @@ test:
   database: storage/test.sqlite3
 
 # Store production database in the storage/ directory, which by default
-# is kept between deploys on the server (see deploy/README.md).
+# is kept between deploys on the server (see README.md).
 production:
   primary:
     <<: *default
