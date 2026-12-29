@@ -28,3 +28,17 @@
   align-items: center;
 }
 
+/* Keeps the files and footer at the bottom, and scrolls only when they don't fit */
+body[data-controller="share"] {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+body[data-controller="share"] .top-nav {
+  margin-bottom: 30vh;
+}
+
+.shared-drawer {
+  margin-top: auto;
+}

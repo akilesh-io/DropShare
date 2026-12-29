@@ -5,7 +5,7 @@
   </a>
 </nav>
 
-<aside class="drawer">
+<aside class="drawer shared-drawer">
   <h1 class="heading-xs"><%= @koppurai.title || "Shared Files" %></h1>
   <%= render partial: "components/folder", locals: { koppurai: @koppurai , is_owner: false}, layout: false %>
 </aside>
