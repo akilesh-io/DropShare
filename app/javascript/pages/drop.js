@@ -448,6 +448,12 @@ function swapCardForFile(card, html, koppuraiId) {
   if (card) card.remove()
 }
 
+// DELETE CONFIRMATION
+document.addEventListener("submit", (e) => {
+  const message = e.target.dataset.confirm
+  if (message && !window.confirm(message)) e.preventDefault()
+})
+
 // COPY BUTTON
 document.addEventListener("click", async (e) => {
   const button = e.target.closest(".copy-btn")

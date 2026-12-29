@@ -175,6 +175,17 @@ class DropControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to root_path
   end
 
+  test "deleting a folder or a file asks for confirmation first" do
+    post new_drop_path
+    koppurai = Koppurai.find_by!(session_id: session[:user_id])
+    koppu = create_koppu koppurai: koppurai
+
+    get root_path
+
+    assert_select "form[data-confirm][action=?]", destroy_koppurai_drop_path(koppurai)
+    assert_select "form[data-confirm][action=?]", destroy_koppu_drop_path(koppu)
+  end
+
   test "refusing to delete a folder that isn't yours" do
     get root_path
     stranger = create_koppurai
